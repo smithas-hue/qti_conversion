@@ -1,14 +1,25 @@
 /*
  * Heuristic parser for loosely-formatted quiz text.
  * Turns pasted plain text into an array of question objects:
- *   { id, type, stem, choices: [{ text, correct }], warning }
+ *   { id, type, stem, comment, choices: [{ text, correct, comment }], warning }
  * type is one of: 'multiple_choice_question', 'multiple_answers_question', 'true_false_question'
+ *
+ * Supports two input styles, auto-detected per question:
+ *  1. Simple marker style — correct choice flagged with a trailing "*", "(correct)",
+ *     "[correct]", "✓", or an explicit "Answer: B" line.
+ *  2. "Incorrect Answer Response" style (e.g. exported from Canvas item banks) — every
+ *     wrong choice is followed by an "Incorrect Answer Response:" block explaining why
+ *     it's wrong; the choice with no such block is the correct one. A trailing
+ *     "Explanation:" (optionally bulleted with "•") line supplies general feedback
+ *     for the whole question.
  */
 
 const CHOICE_LETTER_RE = /^[\(\[]?([A-Za-z])[\)\.\]:]\s+(.*)$/;
 const CHOICE_BULLET_RE = /^[-*•]\s+(.*)$/;
 const BARE_TRUE_FALSE_RE = /^(true|false)$/i;
 const ANSWER_LINE_RE = /^(?:answers?|correct answers?)\s*:\s*(.+)$/i;
+const ANSWER_RESPONSE_RE = /^(incorrect|correct)\s+answer\s+response\s*:?\s*(.*)$/i;
+const EXPLANATION_RE = /^[•*\-]?\s*explanation\s*:?\s*(.*)$/i;
 const LEADING_NUM_RE = /^(?:q(?:uestion)?\.?\s*)?\d+[\.\):]\s*/i;
 const TRAILING_MARK_RE = /\s*(\*|\(correct\)|\[correct\]|✓)\s*$/i;
 const LEADING_MARK_RE = /^\s*(\*|✓)\s*/;
@@ -29,85 +40,47 @@ function stripCorrectMarker(text) {
   return { text: t.trim(), correct };
 }
 
-function parseBlock(block) {
-  const rawLines = block.split(/\n/).map((l) => l.trim()).filter((l) => l.length > 0);
-  if (rawLines.length === 0) return null;
+function newQuestion() {
+  return { stemLines: [], choices: [], comment: null, closed: false };
+}
 
-  const stemLines = [];
-  const choices = [];
-  const answerDirectives = [];
-  let seenChoice = false;
-
-  rawLines.forEach((line, idx) => {
-    const answerMatch = idx > 0 ? line.match(ANSWER_LINE_RE) : null;
-    if (answerMatch) {
-      answerDirectives.push(answerMatch[1].trim());
-      return;
-    }
-
-    if (idx === 0) {
-      stemLines.push(line);
-      return;
-    }
-
-    const letterMatch = line.match(CHOICE_LETTER_RE);
-    const bulletMatch = !letterMatch ? line.match(CHOICE_BULLET_RE) : null;
-    const strippedWhole = !letterMatch && !bulletMatch ? stripCorrectMarker(line) : null;
-    const bareTrueFalseMatch = strippedWhole && BARE_TRUE_FALSE_RE.test(strippedWhole.text);
-
-    if (letterMatch) {
-      seenChoice = true;
-      const label = letterMatch[1].toUpperCase();
-      const { text, correct } = stripCorrectMarker(letterMatch[2]);
-      choices.push({ label, text, correct });
-    } else if (bulletMatch) {
-      seenChoice = true;
-      const { text, correct } = stripCorrectMarker(bulletMatch[1]);
-      choices.push({ label: null, text, correct });
-    } else if (bareTrueFalseMatch) {
-      seenChoice = true;
-      choices.push({ label: null, text: strippedWhole.text, correct: strippedWhole.correct });
-    } else if (!seenChoice) {
-      stemLines.push(line);
-    } else if (choices.length > 0) {
-      const { text, correct } = stripCorrectMarker(line);
-      choices[choices.length - 1].text += ' ' + text;
-      if (correct) choices[choices.length - 1].correct = true;
-    }
-  });
-
-  const stem = stemLines.join(' ').trim().replace(LEADING_NUM_RE, '');
-
-  // Apply answer directives (e.g. "Answer: B" or "Answer: B, D")
-  answerDirectives.forEach((directive) => {
-    const tokens = directive.split(/\s*(?:,|\/|\band\b)\s*/i).map((t) => t.trim()).filter(Boolean);
-    tokens.forEach((token) => {
-      const tokenLower = token.toLowerCase().replace(/[.\s]+$/, '');
-      let matched = false;
-      choices.forEach((c) => {
-        if (c.label && c.label.toLowerCase() === tokenLower) {
-          c.correct = true;
-          matched = true;
-        } else if (c.text.trim().toLowerCase() === tokenLower) {
-          c.correct = true;
-          matched = true;
-        }
-      });
-      if (!matched && choices.length === 0) {
-        // No choices parsed at all; likely a true/false question stated only via "Answer: True"
-        answerDirectives._bareValue = tokenLower;
+function applyAnswerDirective(question, directive) {
+  const tokens = directive.split(/\s*(?:,|\/|\band\b)\s*/i).map((t) => t.trim()).filter(Boolean);
+  tokens.forEach((token) => {
+    const tokenLower = token.toLowerCase().replace(/[.\s]+$/, '');
+    question.choices.forEach((c) => {
+      if (
+        (c.label && c.label.toLowerCase() === tokenLower) ||
+        c.text.trim().toLowerCase() === tokenLower
+      ) {
+        c.markedCorrect = true;
       }
     });
+    if (question.choices.length === 0) {
+      question.bareAnswerValue = tokenLower;
+    }
+  });
+}
+
+function finalizeQuestion(q) {
+  const stem = q.stemLines.join(' ').trim().replace(LEADING_NUM_RE, '');
+
+  const usingResponseFormat = q.choices.some((c) => c.hasResponseInfo);
+  q.choices.forEach((c) => {
+    if (usingResponseFormat) {
+      c.correct = c.markedCorrect === true ? true : !c.hasResponseInfo;
+    } else {
+      c.correct = c.markedCorrect === true;
+    }
   });
 
-  // Detect True/False questions
-  const normalizedChoiceTexts = choices.map((c) => c.text.trim().toLowerCase());
+  const normalizedChoiceTexts = q.choices.map((c) => c.text.trim().toLowerCase());
   const isExplicitTrueFalse =
-    choices.length === 2 &&
+    q.choices.length === 2 &&
     normalizedChoiceTexts.includes('true') &&
     normalizedChoiceTexts.includes('false');
   const isBareTrueFalse =
-    choices.length === 0 && answerDirectives._bareValue && ['true', 'false'].includes(answerDirectives._bareValue);
+    q.choices.length === 0 && q.bareAnswerValue && ['true', 'false'].includes(q.bareAnswerValue);
 
   let type;
   let finalChoices;
@@ -116,19 +89,19 @@ function parseBlock(block) {
   if (isExplicitTrueFalse || isBareTrueFalse) {
     type = 'true_false_question';
     const correctVal = isBareTrueFalse
-      ? answerDirectives._bareValue
-      : normalizedChoiceTexts.find((t, i) => choices[i].correct) || null;
+      ? q.bareAnswerValue
+      : normalizedChoiceTexts.find((t, i) => q.choices[i].correct) || null;
     finalChoices = [
-      { label: 'A', text: 'True', correct: correctVal === 'true' },
-      { label: 'B', text: 'False', correct: correctVal === 'false' },
+      { text: 'True', correct: correctVal === 'true', comment: null },
+      { text: 'False', correct: correctVal === 'false', comment: null },
     ];
     if (correctVal === null || correctVal === undefined) {
       warning = 'No correct answer detected for this True/False question.';
     }
   } else {
-    finalChoices = choices;
-    const correctCount = choices.filter((c) => c.correct).length;
-    if (choices.length === 0) {
+    finalChoices = q.choices;
+    const correctCount = q.choices.filter((c) => c.correct).length;
+    if (q.choices.length === 0) {
       warning = 'No answer choices detected for this question.';
       type = 'multiple_choice_question';
     } else if (correctCount === 0) {
@@ -145,17 +118,146 @@ function parseBlock(block) {
     id: nextId++,
     type,
     stem,
-    choices: finalChoices.map((c) => ({ text: c.text, correct: !!c.correct })),
+    comment: q.comment || null,
+    choices: finalChoices.map((c) => ({ text: c.text, correct: !!c.correct, comment: c.comment || null })),
     warning,
   };
 }
 
 function parseQuestions(rawText) {
   nextId = 1;
-  const blocks = rawText
-    .replace(/\r\n/g, '\n')
-    .split(/\n\s*\n+/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-  return blocks.map(parseBlock).filter(Boolean);
+  const questions = [];
+  let currentQuestion = null;
+  let collectingResponseFor = null;
+  let lastLineWasBlank = false;
+
+  const lines = rawText.replace(/\r\n/g, '\n').split(/\n/);
+
+  const finalizeAndPush = () => {
+    if (currentQuestion && (currentQuestion.stemLines.length > 0 || currentQuestion.choices.length > 0)) {
+      questions.push(finalizeQuestion(currentQuestion));
+    }
+  };
+
+  lines.forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) {
+      lastLineWasBlank = true;
+      return;
+    }
+
+    const wasCollecting = collectingResponseFor;
+    collectingResponseFor = null;
+
+    const responseMatch = line.match(ANSWER_RESPONSE_RE);
+    if (responseMatch) {
+      const lastChoice = currentQuestion && currentQuestion.choices[currentQuestion.choices.length - 1];
+      if (lastChoice) {
+        const kind = responseMatch[1].toLowerCase();
+        if (kind === 'correct') {
+          lastChoice.markedCorrect = true;
+        } else {
+          lastChoice.hasResponseInfo = true;
+        }
+        const inline = responseMatch[2].trim();
+        if (inline) {
+          lastChoice.comment = inline;
+        } else {
+          collectingResponseFor = lastChoice;
+        }
+      }
+      lastLineWasBlank = false;
+      return;
+    }
+
+    const explanationMatch = line.match(EXPLANATION_RE);
+    if (explanationMatch) {
+      if (currentQuestion) {
+        currentQuestion.comment = explanationMatch[1].trim() || null;
+        currentQuestion.closed = true;
+      }
+      lastLineWasBlank = false;
+      return;
+    }
+
+    const answerMatch = line.match(ANSWER_LINE_RE);
+    if (answerMatch && currentQuestion) {
+      applyAnswerDirective(currentQuestion, answerMatch[1]);
+      lastLineWasBlank = false;
+      return;
+    }
+
+    const letterMatch = line.match(CHOICE_LETTER_RE);
+    const bulletMatch = !letterMatch ? line.match(CHOICE_BULLET_RE) : null;
+    const strippedWhole = !letterMatch && !bulletMatch ? stripCorrectMarker(line) : null;
+    const bareTrueFalseMatch = strippedWhole && BARE_TRUE_FALSE_RE.test(strippedWhole.text);
+
+    if (letterMatch || bulletMatch || bareTrueFalseMatch) {
+      if (!currentQuestion || currentQuestion.closed) {
+        finalizeAndPush();
+        currentQuestion = newQuestion();
+      }
+      let label = null;
+      let text;
+      let markedCorrect = null;
+      if (letterMatch) {
+        label = letterMatch[1].toUpperCase();
+        const r = stripCorrectMarker(letterMatch[2]);
+        text = r.text;
+        if (r.correct) markedCorrect = true;
+      } else if (bulletMatch) {
+        const r = stripCorrectMarker(bulletMatch[1]);
+        text = r.text;
+        if (r.correct) markedCorrect = true;
+      } else {
+        text = strippedWhole.text;
+        if (strippedWhole.correct) markedCorrect = true;
+      }
+      currentQuestion.choices.push({ label, text, markedCorrect, hasResponseInfo: false, comment: null });
+      lastLineWasBlank = false;
+      return;
+    }
+
+    // Plain prose line: stem text, comment continuation, or the start of a new question.
+    if (!currentQuestion) {
+      currentQuestion = newQuestion();
+      currentQuestion.stemLines.push(line);
+      lastLineWasBlank = false;
+      return;
+    }
+
+    if (wasCollecting) {
+      wasCollecting.comment = wasCollecting.comment ? `${wasCollecting.comment} ${line}` : line;
+      collectingResponseFor = wasCollecting;
+      lastLineWasBlank = false;
+      return;
+    }
+
+    if (currentQuestion.closed) {
+      finalizeAndPush();
+      currentQuestion = newQuestion();
+      currentQuestion.stemLines.push(line);
+      lastLineWasBlank = false;
+      return;
+    }
+
+    if (currentQuestion.choices.length === 0) {
+      currentQuestion.stemLines.push(line);
+      lastLineWasBlank = false;
+      return;
+    }
+
+    if (lastLineWasBlank) {
+      finalizeAndPush();
+      currentQuestion = newQuestion();
+      currentQuestion.stemLines.push(line);
+    } else {
+      const lastChoice = currentQuestion.choices[currentQuestion.choices.length - 1];
+      lastChoice.text += ` ${line}`;
+    }
+    lastLineWasBlank = false;
+  });
+
+  finalizeAndPush();
+  return questions;
 }

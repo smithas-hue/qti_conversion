@@ -69,8 +69,8 @@ function renderPreview() {
       q.type = typeSelect.value;
       if (q.type === 'true_false_question' && (q.choices.length !== 2 || q.choices[0].text.toLowerCase() !== 'true')) {
         q.choices = [
-          { text: 'True', correct: true },
-          { text: 'False', correct: false },
+          { text: 'True', correct: true, comment: null },
+          { text: 'False', correct: false, comment: null },
         ];
       }
       renderPreview();
@@ -108,6 +108,9 @@ function renderPreview() {
     choicesWrap.className = 'choices-wrap';
 
     q.choices.forEach((choice, cIdx) => {
+      const rowWrap = document.createElement('div');
+      rowWrap.className = 'choice-row-wrap';
+
       const row = document.createElement('div');
       row.className = 'choice-row';
 
@@ -149,7 +152,19 @@ function renderPreview() {
         row.appendChild(removeChoiceBtn);
       }
 
-      choicesWrap.appendChild(row);
+      rowWrap.appendChild(row);
+
+      const commentInput = document.createElement('input');
+      commentInput.type = 'text';
+      commentInput.className = 'choice-comment';
+      commentInput.placeholder = 'Feedback for this answer (optional)';
+      commentInput.value = choice.comment || '';
+      commentInput.addEventListener('input', () => {
+        choice.comment = commentInput.value || null;
+      });
+      rowWrap.appendChild(commentInput);
+
+      choicesWrap.appendChild(rowWrap);
     });
 
     card.appendChild(choicesWrap);
@@ -159,11 +174,25 @@ function renderPreview() {
       addChoiceBtn.className = 'secondary small';
       addChoiceBtn.textContent = '+ Add choice';
       addChoiceBtn.addEventListener('click', () => {
-        q.choices.push({ text: '', correct: false });
+        q.choices.push({ text: '', correct: false, comment: null });
         renderPreview();
       });
       card.appendChild(addChoiceBtn);
     }
+
+    const commentLabel = document.createElement('label');
+    commentLabel.className = 'comment-label';
+    commentLabel.textContent = 'General feedback / explanation (optional)';
+    card.appendChild(commentLabel);
+
+    const commentInput = document.createElement('textarea');
+    commentInput.className = 'question-comment';
+    commentInput.rows = 2;
+    commentInput.value = q.comment || '';
+    commentInput.addEventListener('input', () => {
+      q.comment = commentInput.value || null;
+    });
+    card.appendChild(commentInput);
 
     previewList.appendChild(card);
   });

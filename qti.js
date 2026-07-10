@@ -33,7 +33,7 @@ function buildItemXml(question, itemIdent) {
 
   const cardinality = question.type === 'multiple_answers_question' ? 'Multiple' : 'Single';
 
-  let resprocessing;
+  let scoringCondition;
   if (question.type === 'multiple_answers_question') {
     const conditions = question.choices
       .map((choice, i) => {
@@ -41,11 +41,7 @@ function buildItemXml(question, itemIdent) {
         return choice.correct ? inner : `<not>${inner}</not>`;
       })
       .join('\n              ');
-    resprocessing = `
-        <resprocessing>
-          <outcomes>
-            <decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/>
-          </outcomes>
+    scoringCondition = `
           <respcondition continue="No">
             <conditionvar>
               <and>
@@ -53,24 +49,68 @@ function buildItemXml(question, itemIdent) {
               </and>
             </conditionvar>
             <setvar action="Set" varname="SCORE">100</setvar>
-          </respcondition>
-        </resprocessing>`;
+          </respcondition>`;
   } else {
     const correctIndex = question.choices.findIndex((c) => c.correct);
     const correctIdent = correctIndex >= 0 ? choiceIdents[correctIndex] : choiceIdents[0];
-    resprocessing = `
-        <resprocessing>
-          <outcomes>
-            <decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/>
-          </outcomes>
+    scoringCondition = `
           <respcondition continue="No">
             <conditionvar>
               <varequal respident="${responseIdent}">${correctIdent}</varequal>
             </conditionvar>
             <setvar action="Set" varname="SCORE">100</setvar>
-          </respcondition>
-        </resprocessing>`;
+          </respcondition>`;
   }
+
+  const feedbackEntries = [];
+  question.choices.forEach((choice, i) => {
+    if (choice.comment) {
+      feedbackEntries.push({ ident: `${choiceIdents[i]}_fb`, text: choice.comment, choiceIdent: choiceIdents[i] });
+    }
+  });
+  const generalFeedback = question.comment ? { ident: `${itemIdent}_general_fb`, text: question.comment } : null;
+
+  const feedbackConditions = feedbackEntries
+    .map(
+      (fb) => `
+          <respcondition continue="Yes">
+            <conditionvar>
+              <varequal respident="${responseIdent}">${fb.choiceIdent}</varequal>
+            </conditionvar>
+            <displayfeedback feedbacktype="Response" linkrefid="${fb.ident}"/>
+          </respcondition>`
+    )
+    .join('');
+  const generalFeedbackCondition = generalFeedback
+    ? `
+          <respcondition continue="Yes">
+            <conditionvar>
+              <other/>
+            </conditionvar>
+            <displayfeedback feedbacktype="Response" linkrefid="${generalFeedback.ident}"/>
+          </respcondition>`
+    : '';
+
+  const resprocessing = `
+        <resprocessing>
+          <outcomes>
+            <decvar maxvalue="100" minvalue="0" varname="SCORE" vartype="Decimal"/>
+          </outcomes>${feedbackConditions}${generalFeedbackCondition}${scoringCondition}
+        </resprocessing>`;
+
+  const allFeedback = generalFeedback ? [...feedbackEntries, generalFeedback] : feedbackEntries;
+  const itemFeedbackXml = allFeedback
+    .map(
+      (fb) => `
+      <itemfeedback ident="${fb.ident}">
+        <flow_mat>
+          <material>
+            <mattext texttype="text/plain">${escapeXml(fb.text)}</mattext>
+          </material>
+        </flow_mat>
+      </itemfeedback>`
+    )
+    .join('');
 
   return `
       <item ident="${itemIdent}" title="Question">
@@ -94,7 +134,7 @@ function buildItemXml(question, itemIdent) {
             <render_choice>${responseLabels}
             </render_choice>
           </response_lid>
-        </presentation>${resprocessing}
+        </presentation>${resprocessing}${itemFeedbackXml}
       </item>`;
 }
 

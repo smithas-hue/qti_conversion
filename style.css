@@ -224,6 +224,34 @@ button, .secondary {
   color: var(--text);
 }
 
+.choice-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choice-comment {
+  margin-left: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.comment-label {
+  margin-top: 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.question-comment {
+  width: 100%;
+  font-size: 0.9rem;
+}
+
 footer {
   color: var(--muted);
   font-size: 0.85rem;
