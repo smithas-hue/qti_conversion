@@ -32,9 +32,10 @@ False"></textarea>
     <div class="card">
       <details>
         <summary>Formatting guide</summary>
-        <p>Separate each question with a blank line. Mark the correct choice with a trailing <code>*</code>, <code>(correct)</code>, or a checkmark. Multiple marked choices become a "multiple answer" question. True/False questions are detected automatically when the two choices are literally <code>True</code> and <code>False</code>.</p>
-        <p>You can also add an explicit answer line instead of marking choices inline, e.g. <code>Answer: B</code> or <code>Answer: B, D</code>.</p>
-        <p>After parsing, you can fix the question type, correct answer(s), and text directly in the preview below before downloading.</p>
+        <p>Separate each question with a blank line. Choices can be lettered (<code>A.</code>), bulleted (<code>-</code>), or plain unlabeled lines. Mark the correct choice with a leading or trailing <code>*</code>, <code>(correct)</code>, <code>[correct]</code>, <code>✓</code>, or <code>✅</code>. Multiple marked choices become a "multiple answer" question. True/False questions are detected automatically when the two choices are literally <code>True</code> and <code>False</code>.</p>
+        <p>You can also add an explicit answer line instead of marking choices inline, e.g. <code>Answer: B</code> or <code>Answer: B, D</code>. If no correct choice is indicated at all, the first choice is assumed correct and flagged with a warning so you can double-check it.</p>
+        <p>Exports that use an <code>Incorrect Answer Response:</code> block after each wrong choice are also supported — the choice with no such block is treated as correct, and a trailing <code>Explanation:</code> line becomes general feedback for the question. Both carry through as answer feedback in the downloaded QTI.</p>
+        <p>After parsing, you can fix the question type, correct answer(s), text, and feedback directly in the preview below before downloading.</p>
       </details>
     </div>
 

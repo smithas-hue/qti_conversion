@@ -21,8 +21,8 @@ const ANSWER_LINE_RE = /^(?:answers?|correct answers?)\s*:\s*(.+)$/i;
 const ANSWER_RESPONSE_RE = /^(incorrect|correct)\s+answer\s+response\s*:?\s*(.*)$/i;
 const EXPLANATION_RE = /^[•*\-]?\s*explanation\s*:?\s*(.*)$/i;
 const LEADING_NUM_RE = /^(?:q(?:uestion)?\.?\s*)?\d+[\.\):]\s*/i;
-const TRAILING_MARK_RE = /\s*(\*|\(correct\)|\[correct\]|✓)\s*$/i;
-const LEADING_MARK_RE = /^\s*(\*|✓)\s*/;
+const TRAILING_MARK_RE = /\s*(\*|\(correct\)|\[correct\]|✓|✅)\s*$/i;
+const LEADING_MARK_RE = /^\s*(\*|\(correct\)|\[correct\]|✓|✅)\s*/i;
 
 let nextId = 1;
 
@@ -88,16 +88,17 @@ function finalizeQuestion(q) {
 
   if (isExplicitTrueFalse || isBareTrueFalse) {
     type = 'true_false_question';
-    const correctVal = isBareTrueFalse
+    let correctVal = isBareTrueFalse
       ? q.bareAnswerValue
       : normalizedChoiceTexts.find((t, i) => q.choices[i].correct) || null;
+    if (correctVal === null || correctVal === undefined) {
+      correctVal = 'true';
+      warning = 'No correct answer was indicated — defaulted to "True". Please verify.';
+    }
     finalChoices = [
       { text: 'True', correct: correctVal === 'true', comment: null },
       { text: 'False', correct: correctVal === 'false', comment: null },
     ];
-    if (correctVal === null || correctVal === undefined) {
-      warning = 'No correct answer detected for this True/False question.';
-    }
   } else {
     finalChoices = q.choices;
     const correctCount = q.choices.filter((c) => c.correct).length;
@@ -105,7 +106,8 @@ function finalizeQuestion(q) {
       warning = 'No answer choices detected for this question.';
       type = 'multiple_choice_question';
     } else if (correctCount === 0) {
-      warning = 'No correct answer detected among the choices.';
+      finalChoices[0].correct = true;
+      warning = 'No correct answer was indicated — defaulted to the first choice. Please verify.';
       type = 'multiple_choice_question';
     } else if (correctCount > 1) {
       type = 'multiple_answers_question';
@@ -242,7 +244,29 @@ function parseQuestions(rawText) {
     }
 
     if (currentQuestion.choices.length === 0) {
-      currentQuestion.stemLines.push(line);
+      if (lastLineWasBlank && currentQuestion.stemLines.length > 0) {
+        // Unlabeled choice list: no letter/bullet prefix, just separated from the
+        // stem by a blank line (e.g. "Coal" / "Oil" / "Solar (correct)").
+        const r = stripCorrectMarker(line);
+        currentQuestion.unlabeledMode = true;
+        currentQuestion.choices.push({ label: null, text: r.text, markedCorrect: r.correct || null, hasResponseInfo: false, comment: null });
+      } else {
+        currentQuestion.stemLines.push(line);
+      }
+      lastLineWasBlank = false;
+      return;
+    }
+
+    if (currentQuestion.unlabeledMode) {
+      if (lastLineWasBlank && /\?\s*$/.test(line)) {
+        // A blank line followed by a line ending in "?" reads as the next question.
+        finalizeAndPush();
+        currentQuestion = newQuestion();
+        currentQuestion.stemLines.push(line);
+      } else {
+        const r = stripCorrectMarker(line);
+        currentQuestion.choices.push({ label: null, text: r.text, markedCorrect: r.correct || null, hasResponseInfo: false, comment: null });
+      }
       lastLineWasBlank = false;
       return;
     }
