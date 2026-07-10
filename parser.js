@@ -23,7 +23,7 @@ const CHOICE_BULLET_RE = /^[-*•]\s+(.*)$/;
 const BARE_TRUE_FALSE_RE = /^(true|false)$/i;
 const ANSWER_LINE_RE = /^(?:answers?|correct answers?)\s*:\s*(.+)$/i;
 const ANSWER_RESPONSE_RE =
-  /^(?:(incorrect|correct)\s+answer\s+response|resposta\s+(?:para\s+alternativa\s+)?(incorreta|correta))\s*:?\s*(.*)$/i;
+  /^(?:(incorrect|correct)\s+answer\s+response|(?:resposta|feedback)(?:\s+para\s+(?:a\s+)?(?:alternativa|resposta))?\s+(incorreta|correta))\s*:?\s*(.*)$/i;
 const EXPLANATION_RE = /^[•*\-]?\s*(?:explanation|explica[çc][ãa]o)\s*:?\s*(.*)$/i;
 const LEADING_NUM_RE = /^(?:q(?:uestion)?\.?\s*)?\d+[\.\):]\s*/i;
 const TRAILING_MARK_RE = /\s*(\*|\(correct\)|\[correct\]|✓|✅)\s*$/i;
