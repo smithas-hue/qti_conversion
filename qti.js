@@ -1,6 +1,7 @@
 /*
- * Builds a Canvas-importable QTI 1.2 zip (imsmanifest.xml + assessment XML)
- * from an array of question objects produced by parser.js.
+ * Builds a Canvas-importable QTI 1.2 zip (imsmanifest.xml + an <objectbank> XML file)
+ * from an array of question objects produced by parser.js. Canvas imports an
+ * <objectbank> as a Question Bank rather than a Quiz.
  */
 
 function escapeXml(str) {
@@ -138,25 +139,23 @@ function buildItemXml(question, itemIdent) {
       </item>`;
 }
 
-function buildAssessmentXml(questions, quizTitle, assessmentIdent) {
-  const items = questions.map((q, i) => buildItemXml(q, `${assessmentIdent}_item${i}`)).join('\n');
+function buildObjectBankXml(questions, bankName, bankIdent) {
+  const items = questions.map((q, i) => buildItemXml(q, `${bankIdent}_item${i}`)).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <questestinterop xmlns="http://www.imsglobal.org/xsd/ims_qtiasiv1p2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/ims_qtiasiv1p2 http://www.imsglobal.org/profile/cc/ccv1p1/ccv1p1_qtiasiv1p2_v1p0.xsd">
-  <assessment ident="${assessmentIdent}" title="${escapeXml(quizTitle)}">
+  <objectbank ident="${bankIdent}">
     <qtimetadata>
       <qtimetadatafield>
-        <fieldlabel>cc_maxattempts</fieldlabel>
-        <fieldentry>1</fieldentry>
+        <fieldlabel>bank_name</fieldlabel>
+        <fieldentry>${escapeXml(bankName)}</fieldentry>
       </qtimetadatafield>
-    </qtimetadata>
-    <section ident="root_section">${items}
-    </section>
-  </assessment>
+    </qtimetadata>${items}
+  </objectbank>
 </questestinterop>
 `;
 }
 
-function buildManifestXml(assessmentIdent, manifestIdent) {
+function buildManifestXml(bankIdent, manifestIdent) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="${manifestIdent}" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1" xmlns:lom="http://ltsc.ieee.org/xsd/LOM" xmlns:imsmd="http://www.imsglobal.org/xsd/imsmd_v1p2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.imsglobal.org/xsd/imscp_v1p1 http://www.imsglobal.org/profile/cc/ccv1p1/ccv1p1_imscp_v1p2_v1p0.xsd http://ltsc.ieee.org/xsd/LOM http://www.imsglobal.org/profile/cc/ccv1p1/LOM/ccv1p1_lomresource_v1p0.xsd http://www.imsglobal.org/xsd/imsmd_v1p2 http://www.imsglobal.org/xsd/imsmd_v1p2p2.xsd">
   <metadata>
@@ -165,24 +164,24 @@ function buildManifestXml(assessmentIdent, manifestIdent) {
   </metadata>
   <organizations/>
   <resources>
-    <resource identifier="${assessmentIdent}" type="imsqti_xmlv1p2">
-      <file href="${assessmentIdent}/${assessmentIdent}.xml"/>
+    <resource identifier="${bankIdent}" type="imsqti_xmlv1p2">
+      <file href="${bankIdent}/${bankIdent}.xml"/>
     </resource>
   </resources>
 </manifest>
 `;
 }
 
-async function buildQtiZip(questions, quizTitle) {
-  const assessmentIdent = makeIdent('assessment_', Math.floor(Math.random() * 1e6));
+async function buildQtiZip(questions, bankName) {
+  const bankIdent = makeIdent('bank_', Math.floor(Math.random() * 1e6));
   const manifestIdent = makeIdent('manifest_', Math.floor(Math.random() * 1e6));
 
-  const assessmentXml = buildAssessmentXml(questions, quizTitle, assessmentIdent);
-  const manifestXml = buildManifestXml(assessmentIdent, manifestIdent);
+  const bankXml = buildObjectBankXml(questions, bankName, bankIdent);
+  const manifestXml = buildManifestXml(bankIdent, manifestIdent);
 
   const zip = new JSZip();
   zip.file('imsmanifest.xml', manifestXml);
-  zip.folder(assessmentIdent).file(`${assessmentIdent}.xml`, assessmentXml);
+  zip.folder(bankIdent).file(`${bankIdent}.xml`, bankXml);
 
   return zip.generateAsync({ type: 'blob' });
 }

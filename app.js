@@ -6,7 +6,7 @@ const loadExampleBtn = document.getElementById('load-example-btn');
 const previewSection = document.getElementById('preview-section');
 const previewList = document.getElementById('preview-list');
 const downloadBtn = document.getElementById('download-btn');
-const quizTitleInput = document.getElementById('quiz-title');
+const bankNameInput = document.getElementById('bank-name');
 const statusEl = document.getElementById('status');
 
 const EXAMPLE_TEXT = `What is the capital of France?
@@ -231,17 +231,17 @@ downloadBtn.addEventListener('click', async () => {
   downloadBtn.disabled = true;
   downloadBtn.textContent = 'Building zip...';
   try {
-    const title = quizTitleInput.value.trim() || 'Quiz';
-    const blob = await buildQtiZip(questions, title);
+    const bankName = bankNameInput.value.trim() || 'Question Bank';
+    const blob = await buildQtiZip(questions, bankName);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${title.replace(/[^a-z0-9_\-]+/gi, '_')}_qti.zip`;
+    a.download = `${bankName.replace(/[^a-z0-9_\-]+/gi, '_')}_qti.zip`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    setStatus('QTI zip downloaded. Import it in Canvas via Settings > Import Course Content > QTI .zip file.', false);
+    setStatus('QTI zip downloaded. Import it in Canvas via Settings > Import Course Content > QTI .zip file — it will appear as a Question Bank.', false);
   } catch (err) {
     console.error(err);
     setStatus(`Failed to build zip: ${err.message}`, true);

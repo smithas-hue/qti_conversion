@@ -9,7 +9,7 @@
 <body>
   <div class="container">
     <h1>Text &rarr; QTI Converter</h1>
-    <p class="subtitle">Paste quiz questions as plain text, review the parsed result, then download a QTI zip you can import into Canvas.</p>
+    <p class="subtitle">Paste quiz questions as plain text, review the parsed result, then download a QTI zip you can import into Canvas as a Question Bank.</p>
 
     <div class="card">
       <label for="raw-input">Paste your questions</label>
@@ -40,18 +40,18 @@ False"></textarea>
     </div>
 
     <div id="preview-section" class="card hidden">
-      <label for="quiz-title">Quiz title</label>
-      <input id="quiz-title" type="text" placeholder="Quiz" value="Quiz" />
-      <h3>Review parsed questions</h3>
-      <div id="preview-list"></div>
+      <label for="bank-name">Question bank name</label>
+      <input id="bank-name" type="text" placeholder="Question Bank" value="Question Bank" />
       <div class="button-row">
         <button id="download-btn">Download QTI Zip</button>
       </div>
+      <h3>Review parsed questions</h3>
+      <div id="preview-list"></div>
     </div>
 
     <footer>
       Runs entirely in your browser &mdash; nothing is uploaded anywhere. Import the downloaded zip in Canvas via
-      <em>Settings &rarr; Import Course Content &rarr; QTI .zip file</em>.
+      <em>Settings &rarr; Import Course Content &rarr; QTI .zip file</em> &mdash; it will appear as a Question Bank, not a quiz.
     </footer>
   </div>
 
