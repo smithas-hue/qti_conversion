@@ -4,22 +4,27 @@
  *   { id, type, stem, comment, choices: [{ text, correct, comment }], warning }
  * type is one of: 'multiple_choice_question', 'multiple_answers_question', 'true_false_question'
  *
- * Supports two input styles, auto-detected per question:
- *  1. Simple marker style — correct choice flagged with a trailing "*", "(correct)",
- *     "[correct]", "✓", or an explicit "Answer: B" line.
+ * Supports several input styles, auto-detected per question:
+ *  1. Simple marker style — correct choice flagged with a leading/trailing "*",
+ *     "(correct)", "[correct]", "✓", "✅", or an explicit "Answer: B" line. Choices may
+ *     be lettered ("A."), bulleted ("-"), or plain unlabeled lines.
  *  2. "Incorrect Answer Response" style (e.g. exported from Canvas item banks) — every
  *     wrong choice is followed by an "Incorrect Answer Response:" block explaining why
  *     it's wrong; the choice with no such block is the correct one. A trailing
  *     "Explanation:" (optionally bulleted with "•") line supplies general feedback
- *     for the whole question.
+ *     for the whole question. The Portuguese equivalents ("Resposta para alternativa
+ *     incorreta:" / "Explicação:") are recognized the same way.
+ * If a question has no correct answer indicated in any style, the first choice is
+ * assumed correct and a warning is attached so it can be checked in the preview.
  */
 
 const CHOICE_LETTER_RE = /^[\(\[]?([A-Za-z])[\)\.\]:]\s+(.*)$/;
 const CHOICE_BULLET_RE = /^[-*•]\s+(.*)$/;
 const BARE_TRUE_FALSE_RE = /^(true|false)$/i;
 const ANSWER_LINE_RE = /^(?:answers?|correct answers?)\s*:\s*(.+)$/i;
-const ANSWER_RESPONSE_RE = /^(incorrect|correct)\s+answer\s+response\s*:?\s*(.*)$/i;
-const EXPLANATION_RE = /^[•*\-]?\s*explanation\s*:?\s*(.*)$/i;
+const ANSWER_RESPONSE_RE =
+  /^(?:(incorrect|correct)\s+answer\s+response|resposta\s+(?:para\s+alternativa\s+)?(incorreta|correta))\s*:?\s*(.*)$/i;
+const EXPLANATION_RE = /^[•*\-]?\s*(?:explanation|explica[çc][ãa]o)\s*:?\s*(.*)$/i;
 const LEADING_NUM_RE = /^(?:q(?:uestion)?\.?\s*)?\d+[\.\):]\s*/i;
 const TRAILING_MARK_RE = /\s*(\*|\(correct\)|\[correct\]|✓|✅)\s*$/i;
 const LEADING_MARK_RE = /^\s*(\*|\(correct\)|\[correct\]|✓|✅)\s*/i;
@@ -155,13 +160,13 @@ function parseQuestions(rawText) {
     if (responseMatch) {
       const lastChoice = currentQuestion && currentQuestion.choices[currentQuestion.choices.length - 1];
       if (lastChoice) {
-        const kind = responseMatch[1].toLowerCase();
-        if (kind === 'correct') {
-          lastChoice.markedCorrect = true;
-        } else {
+        const kind = (responseMatch[1] || responseMatch[2] || '').toLowerCase();
+        if (kind.startsWith('incorrect') || kind.startsWith('incorreta')) {
           lastChoice.hasResponseInfo = true;
+        } else {
+          lastChoice.markedCorrect = true;
         }
-        const inline = responseMatch[2].trim();
+        const inline = responseMatch[3].trim();
         if (inline) {
           lastChoice.comment = inline;
         } else {
@@ -229,8 +234,10 @@ function parseQuestions(rawText) {
     }
 
     if (wasCollecting) {
+      // Response/explanation comments are a single paragraph in every format seen so far;
+      // consume exactly one continuation line so a following unlabeled choice (which has
+      // no marker of its own) isn't swallowed into the comment.
       wasCollecting.comment = wasCollecting.comment ? `${wasCollecting.comment} ${line}` : line;
-      collectingResponseFor = wasCollecting;
       lastLineWasBlank = false;
       return;
     }
