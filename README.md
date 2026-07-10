@@ -1,6 +1,6 @@
 # Text to QTI Converter
 
-A single-page, client-side tool for turning plain-text quiz questions into a QTI 1.2 zip file that Canvas can import.
+A single-page, client-side tool for turning plain-text quiz questions into a QTI 1.2 zip file that Canvas imports as a Question Bank.
 
 Everything runs in the browser — no server, no data leaves your machine.
 
@@ -11,7 +11,7 @@ Everything runs in the browser — no server, no data leaves your machine.
 3. Click **Parse Questions**.
 4. Review the parsed questions. Fix the question type, correct answer(s), or wording directly in the preview — the parser is heuristic and won't always guess correctly.
 5. Click **Download QTI Zip**.
-6. In Canvas: **Settings → Import Course Content → Content Type: QTI .zip file** → upload the downloaded zip.
+6. In Canvas: **Settings → Import Course Content → Content Type: QTI .zip file** → upload the downloaded zip. It imports as a Question Bank, not a quiz.
 
 ## Input format
 
