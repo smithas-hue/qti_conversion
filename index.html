@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text to QTI Converter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Text &rarr; QTI Converter</h1>
+    <p class="subtitle">Paste quiz questions as plain text, review the parsed result, then download a QTI zip you can import into Canvas.</p>
+
+    <div class="card">
+      <label for="raw-input">Paste your questions</label>
+      <textarea id="raw-input" placeholder="What is the capital of France?
+A. London
+B. Paris *
+C. Berlin
+D. Madrid
+
+The earth revolves around the sun.
+True *
+False"></textarea>
+      <div class="button-row">
+        <button id="parse-btn">Parse Questions</button>
+        <button id="load-example-btn" class="secondary">Load example</button>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Formatting guide</summary>
+        <p>Separate each question with a blank line. Mark the correct choice with a trailing <code>*</code>, <code>(correct)</code>, or a checkmark. Multiple marked choices become a "multiple answer" question. True/False questions are detected automatically when the two choices are literally <code>True</code> and <code>False</code>.</p>
+        <p>You can also add an explicit answer line instead of marking choices inline, e.g. <code>Answer: B</code> or <code>Answer: B, D</code>.</p>
+        <p>After parsing, you can fix the question type, correct answer(s), and text directly in the preview below before downloading.</p>
+      </details>
+    </div>
+
+    <div id="preview-section" class="card hidden">
+      <label for="quiz-title">Quiz title</label>
+      <input id="quiz-title" type="text" placeholder="Quiz" value="Quiz" />
+      <h3>Review parsed questions</h3>
+      <div id="preview-list"></div>
+      <div class="button-row">
+        <button id="download-btn">Download QTI Zip</button>
+      </div>
+    </div>
+
+    <footer>
+      Runs entirely in your browser &mdash; nothing is uploaded anywhere. Import the downloaded zip in Canvas via
+      <em>Settings &rarr; Import Course Content &rarr; QTI .zip file</em>.
+    </footer>
+  </div>
+
+  <script src="vendor/jszip.min.js"></script>
+  <script src="parser.js"></script>
+  <script src="qti.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
